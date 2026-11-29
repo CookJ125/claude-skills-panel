@@ -1,0 +1,18 @@
+{
+    "generated_at":  "2026-12-12T11:59:36Z",
+    "stale_after_minutes":  180,
+    "measures":  {
+                     "claude_session":  null,
+                     "claude_weekly":  null,
+                     "firecrawl":  null,
+                     "github_actions":  null
+                 },
+    "not_collected":  {
+                          "spritecook":  "Call the SpriteCook connector tool get_credit_balance in threads that use SpriteCook."
+                      },
+    "errors":  [
+                   "claude: Cannot find path \u0027C:\\Users\\cookj\\.claude\\usage\\claude-plan.json\u0027 because it does not exist.",
+                   "firecrawl: firecrawl key not set. Run set-key.ps1 firecrawl.",
+                   "github: github key not set. Run set-key.ps1 github."
+               ]
+}
