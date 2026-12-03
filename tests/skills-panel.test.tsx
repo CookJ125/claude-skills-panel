@@ -60,7 +60,8 @@ ${JSON.stringify(e.system ?? '')}`)
     'C:/Users/u/.claude/plugins/cache': [{ name: 'mkt', kind: 'dir', mtimeMs: 1 }],
     'C:/Users/u/.claude/plugins/cache/mkt/other-plugin': [{ name: '1.0.0', kind: 'dir', mtimeMs: 1 }],
   }
-  const slashed = (path: string) => path.replaceAll('\\', '/') // the engine hands paths over with backslashes on Windows
+  // The engine hands paths over with backslashes on Windows. Off Windows, it resolves C:/... as relative to the cwd.
+  const slashed = (path: string) => path.replaceAll('\\', '/').replace(/^.*?(?=[A-Z]:\/)/, '')
   on('fs.exists', (_, e) => ({ value: files[slashed(e.path)] !== undefined }))
   on('fs.read', (_, e) => {
     const text = files[slashed(e.path)]
@@ -208,6 +209,7 @@ test('on the PC, a new skill gets auto-written tips and the cloud list shows as 
 
 test('personal skills from ~/.claude/skills get their own "My skills" group; manual-only ones say to type them', async ($, on) => {
   engine(on, { isCloud: false, answer: '[]' })
+  mock.clock(on) // session.start schedules the tip writer
   await $.session.start({ cwd: 'D:/x', surface: 'desktop', isInteractive: true })
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
