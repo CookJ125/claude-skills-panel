@@ -53,16 +53,28 @@ ${JSON.stringify(e.system ?? '')}`)
   const files: Record<string, string> = {
     'C:/Users/u/.claude/skills/brand-new-skill/SKILL.md': '---\r\nname: brand-new-skill\r\ndisable-model-invocation: true\r\n---\r\nBody',
     'C:/Users/u/.claude/plugins/cache/mkt/other-plugin/1.0.0/skills/thing/SKILL.md': '---\nname: thing\ndescription: A plugin skill\n---\nBody',
+    // A newer copy left in the cache that isn't the one installed: the panel must read the installed one.
+    'C:/Users/u/.claude/plugins/cache/mkt/other-plugin/abc123/skills/thing/SKILL.md': '---\nname: thing\ndisable-model-invocation: true\n---\nOld',
+    'C:/Users/u/.claude/plugins/installed_plugins.json': JSON.stringify({
+      version: 2,
+      plugins: { 'other-plugin@mkt': [{ scope: 'user', installPath: 'C:\\Users\\u\\.claude\\plugins\\cache\\mkt\\other-plugin\\1.0.0' }] },
+    }),
     'C:/Users/u/.claude/skills/synced/synced-thing/SKILL.md':
       '---\nname: synced-thing\ndescription: Does a synced thing. Only use when the user asks for it by name.\n---\nBody',
   }
   const dirs: Record<string, { name: string; kind: 'dir'; mtimeMs: number }[]> = {
-    'C:/Users/u/.claude/plugins/cache': [{ name: 'mkt', kind: 'dir', mtimeMs: 1 }],
-    'C:/Users/u/.claude/plugins/cache/mkt/other-plugin': [{ name: '1.0.0', kind: 'dir', mtimeMs: 1 }],
+    'C:/Users/u/.claude/plugins/cache': [
+      { name: 'mkt', kind: 'dir', mtimeMs: 1 },
+      { name: 'temp_subdir_1_x.clone', kind: 'dir', mtimeMs: 1 },
+    ],
+    'C:/Users/u/.claude/plugins/cache/mkt/other-plugin': [
+      { name: '1.0.0', kind: 'dir', mtimeMs: 1 },
+      { name: 'abc123', kind: 'dir', mtimeMs: 9 },
+    ],
   }
   // The engine hands paths over with backslashes on Windows. Off Windows, it resolves C:/... as relative to the cwd.
   const slashed = (path: string) => path.replaceAll('\\', '/').replace(/^.*?(?=[A-Z]:\/)/, '')
-  on('fs.exists', (_, e) => ({ value: files[slashed(e.path)] !== undefined }))
+  on('fs.exists', (_, e) => ({ value: files[slashed(e.path)] !== undefined || dirs[slashed(e.path)] !== undefined }))
   on('fs.read', (_, e) => {
     const text = files[slashed(e.path)]
     return text === undefined ? { deny: 'ENOENT' } : { value: text }

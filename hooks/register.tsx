@@ -65,6 +65,7 @@ type Entry = {
 const MANUAL_SENTENCE = /only use when the user asks for it by name/i
 
 async function survey($: EngineInterface): Promise<Here> {
+  installedCache = undefined // re-read installed_plugins.json each survey
   const isCloud = (await $.env.get('CLAUDE_CODE_REMOTE')) === 'true'
   const commands = await $.command.list()
   const listed = commands.map(c => c.name)
@@ -113,17 +114,42 @@ async function skillFile($: EngineInterface, home: string, c: CommandInfo): Prom
   return undefined
 }
 
-/** A plugin's installed folders: ~/.claude/plugins/cache/<marketplace>/<plugin>/<version>. */
+/** A plugin's installed folder, from installed_plugins.json; else the newest under ~/.claude/plugins/cache/<marketplace>/<plugin>. */
 async function pluginRoots($: EngineInterface, home: string, plugin: string): Promise<string[]> {
+  const installed = await installPaths($, home)
+  const named = Object.entries(installed)
+    .filter(([key]) => key.split('@')[0] === plugin)
+    .map(([, path]) => path)
+  if (named.length > 0) return named
   const cache = `${home}/.claude/plugins/cache`
   const markets = await $.fs.list(cache).catch(() => [])
   const out: string[] = []
-  for (const m of markets.filter(e => e.kind === 'dir')) {
-    const versions = await $.fs.list(`${cache}/${m.name}/${plugin}`).catch(() => [])
+  // temp_subdir_*.clone folders are leftover git clones, not marketplaces.
+  for (const m of markets.filter(e => e.kind === 'dir' && !e.name.startsWith('temp_'))) {
+    const dir = `${cache}/${m.name}/${plugin}`
+    if (!(await $.fs.exists(dir))) continue // skip the ENOENT a list would log
+    const versions = await $.fs.list(dir).catch(() => [])
     const newest = versions.filter(v => v.kind === 'dir').sort((a, b) => b.mtimeMs - a.mtimeMs)[0]
-    if (newest !== undefined) out.push(`${cache}/${m.name}/${plugin}/${newest.name}`)
+    if (newest !== undefined) out.push(`${dir}/${newest.name}`)
   }
   return out
+}
+
+/** "plugin@marketplace" -> installPath, read once per survey. A plugin can keep many hash-named versions in the cache; this is the one in use. */
+let installedCache: Promise<Record<string, string>> | undefined
+function installPaths($: EngineInterface, home: string): Promise<Record<string, string>> {
+  installedCache ??= (async () => {
+    const file = `${home}/.claude/plugins/installed_plugins.json`
+    if (!(await $.fs.exists(file))) return {}
+    const json = JSON.parse(await $.fs.read(file)) as { plugins?: Record<string, unknown> }
+    const out: Record<string, string> = {}
+    for (const [key, entry] of Object.entries(json.plugins ?? {})) {
+      const first = (Array.isArray(entry) ? entry[0] : entry) as { installPath?: unknown } | undefined
+      if (typeof first?.installPath === 'string') out[key] = first.installPath.replaceAll('\\', '/')
+    }
+    return out
+  })().catch(() => ({}))
+  return installedCache
 }
 
 function availability(s: { id: string; short: string; group: string; env: string[] }, hn: Here | null): Avail {
